@@ -1,3 +1,22 @@
+
+-- HASMORD.HUB Logo Entegrasyonu (Sol Üst Logo Rozeti, Radar Merkez Logosu, Sandık Paneli Logosu & ESP Logosu)
+local function attachHasmordLogo(parent, sizeOffset, posUdim, zIdx, transparency, nameStr)
+	if not parent then return nil end
+	local existing = parent:FindFirstChild(nameStr or "HasmordBrandLogo")
+	if existing then existing:Destroy() end
+	local img = Instance.new("ImageLabel")
+	img.Name = nameStr or "HasmordBrandLogo"
+	img.BackgroundTransparency = 1
+	img.Image = normalizeAssetId(Config.LogoImageId)
+	img.ImageTransparency = transparency or 0
+	img.ScaleType = Enum.ScaleType.Fit
+	img.Size = sizeOffset or UDim2.fromOffset(22, 22)
+	img.Position = posUdim or UDim2.new(0, 6, 0.5, -11)
+	img.ZIndex = zIdx or (parent.ZIndex + 1)
+	img.Parent = parent
+	return img
+end
+
 -- HasmordRBX_HUB v3.0 PRO | Wukashi Classic Full Hub (HasmordRBX Combat Pattern UI)
 -- Pure Luau / Roblox LocalScript (Executor / StarterPlayerScripts)
 -- Enhanced with:
@@ -2856,6 +2875,14 @@ local function createEspEntry(plr, info, isPrimary)
 	corner(box, 7)
 	stroke(box, isPrimary and Theme.AccentLight or Theme.Accent, 1.2, 0.18)
 
+	new("ImageLabel", {
+		Name = "EspLogoBadge",
+		Size = UDim2.fromOffset(20, 20),
+		Position = UDim2.new(0, 4, 0.5, -10),
+		BackgroundTransparency = 1,
+		Image = normalizeAssetId(Config.LogoImageId),
+		ScaleType = Enum.ScaleType.Fit,
+	}, box)
 	local lbl = new("TextLabel", {
 		Size = UDim2.new(1, -8, 1, -4), Position = UDim2.new(0, 4, 0, 2),
 		BackgroundTransparency = 1, Font = resolveFontEnum(Config.MenuFontName), TextSize = 10,
@@ -3518,7 +3545,7 @@ TopDivider.Position = UDim2.new(0, 0, 1, -1)
 TopDivider.BackgroundColor3 = HasmordTheme.StrokeSubtle
 TopDivider.BorderSizePixel = 0
 TopDivider.ZIndex = 6
-TopDivider.Parent = TopBar
+TopBar.Parent = TopBar
 
 local PageTitle = Instance.new("TextLabel")
 PageTitle.Name = "PageTitle"
@@ -4799,59 +4826,65 @@ trackConn(Refs.ChestTpNearestBtn.MouseButton1Click:Connect(function()
 	Refs.StatusLabel.Text = L("NoChestFound")
 end))
 
-trackConn(Refs.ChestAutoBtn.MouseButton1Click:Connect(function() playOneShotSound("MenuClick") toggleAutoChestTpState() end))
 trackConn(Refs.ChestSearchBox:GetPropertyChangedSignal("Text"):Connect(function() refreshChestListUI() end))
+trackConn(Refs.ChestAutoBtn.MouseButton1Click:Connect(function() playOneShotSound("MenuClick") toggleAutoChestTpState() end))
 
 trackConn(Refs.TpBossBtn.MouseButton1Click:Connect(function()
 	playOneShotSound("MenuClick")
 	local t = nearestTarget(isAutoBoss) or nearestTarget()
-	if t then goToTarget(t) end
+	if t then goToTarget(t) Refs.StatusLabel.Text = tostring(t.Model.Name) end
 end))
 
 trackConn(Refs.HitBossBtn.MouseButton1Click:Connect(function()
 	playOneShotSound("MenuClick")
 	local t = nearestTarget(isAutoBoss) or nearestTarget()
-	if t then hitTarget(t) end
+	if t then hitTarget(t) Refs.StatusLabel.Text = tostring(t.Model.Name) end
 end))
 
 trackConn(Refs.OrbitStickBtn.MouseButton1Click:Connect(function()
 	playOneShotSound("MenuClick")
 	State.SmartCombatStick = not State.SmartCombatStick
 	Config.SmartCombatStick = State.SmartCombatStick
-	saveMenuCustomJson()
+	saveRuntimePrefs()
 	refreshStaticTexts()
 end))
 
 trackConn(Refs.AutoBossBtn.MouseButton1Click:Connect(function()
 	playOneShotSound("MenuClick")
 	State.Boss = not State.Boss
-	if State.Boss then State.NpcCache = getTargets() State.NpcCacheT = os.clock() end
 	refreshStaticTexts()
 end))
 
 trackConn(Refs.RankBypassToggleBtn.MouseButton1Click:Connect(function()
 	playOneShotSound("MenuClick")
 	State.RankBypassEnabled = not State.RankBypassEnabled
-	if State.RankBypassEnabled then clearRankCooldownInstances() end
+	if State.RankBypassEnabled then
+		local vName, stCount, remCount = loadVillageStatsForVillage(getMyVillage(true), true)
+		local cleared = clearRankCooldownInstances()
+		Refs.StatusLabel.Text = string.format("[%s] Stat:%d CD:%d Rem:%d", vName, stCount, cleared, remCount)
+	else
+		Refs.StatusLabel.Text = L("RankBypassOff")
+	end
 	refreshStaticTexts()
 end))
 
 trackConn(Refs.RankTriggerBtn.MouseButton1Click:Connect(function()
 	playOneShotSound("MenuClick")
-	local cleared, fired, vName, stApplied = triggerRankUpBypass()
-	Refs.StatusLabel.Text = string.format("Köy: %s | Stat: %d | CD: %d | Remote: %d", tostring(vName), stApplied, cleared, fired)
+	local cleared, fired, vName, stCount = triggerRankUpBypass()
+	Refs.StatusLabel.Text = string.format("[%s] Stat:%d CD:%d Rem:%d", vName, stCount, cleared, fired)
 end))
 
 trackConn(Refs.SaveVillageStatBtn.MouseButton1Click:Connect(function()
 	playOneShotSound("MenuClick")
 	local v = State.CurrentVillage or "Mist"
-	local fVal = tonumber(trim(Refs.StatFibreBox and Refs.StatFibreBox.Text or "0")) or 0
-	local sVal = tonumber(trim(Refs.StatSoulBox and Refs.StatSoulBox.Text or "0")) or 0
-	local hVal = tonumber(trim(Refs.StatHearthBox and Refs.StatHearthBox.Text or "0")) or 0
-	local haVal = tonumber(trim(Refs.StatHasteBox and Refs.StatHasteBox.Text or "0")) or 0
-	Config.VillageStatProfiles[v] = {Fibre = fVal, Soul = sVal, Hearth = hVal, Haste = haVal}
-	local _, stApplied, remCount = loadVillageStatsForVillage(v, true)
-	Refs.StatusLabel.Text = string.format("[%s] Stat kaydedildi (%d stat, %d remote)", v, stApplied, remCount)
+	Config.VillageStatProfiles[v] = {
+		Fibre = tonumber(Refs.StatFibreBox and Refs.StatFibreBox.Text) or 0,
+		Soul = tonumber(Refs.StatSoulBox and Refs.StatSoulBox.Text) or 0,
+		Hearth = tonumber(Refs.StatHearthBox and Refs.StatHearthBox.Text) or 0,
+		Haste = tonumber(Refs.StatHasteBox and Refs.StatHasteBox.Text) or 0,
+	}
+	local _, stCount, remCount = loadVillageStatsForVillage(v, true)
+	Refs.StatusLabel.Text = string.format("[%s] Profil kaydedildi (Stat:%d, Rem:%d)", v, stCount, remCount)
 end))
 
 trackConn(Refs.EmptyServerBtn.MouseButton1Click:Connect(function() playOneShotSound("MenuClick") hopToRandomServer(Refs.StatusLabel) end))
@@ -4859,17 +4892,16 @@ trackConn(Refs.RejoinBtn.MouseButton1Click:Connect(function() playOneShotSound("
 trackConn(Refs.InstantResetBtn.MouseButton1Click:Connect(function() playOneShotSound("MenuClick") instantResetCharacter() end))
 
 trackConn(Refs.GiveAllTrollBtn.MouseButton1Click:Connect(function()
-	playOneShotSound("TrollGiveAll", 2.5)
-	local added = 0
-	for _, src in ipairs({ReplicatedStorage, StarterGui}) do
-		for _, d in ipairs(src:GetDescendants()) do
-			if d:IsA("Tool") then
-				local ok = pcall(function() d:Clone().Parent = lp:FindFirstChildOfClass("Backpack") or lp.Character end)
-				if ok then added += 1 end
+	playOneShotSound("TrollGiveAll", math.max(Config.SoundVolume, 2.5))
+	local count = 0
+	for _, svc in ipairs({ReplicatedStorage, workspace}) do
+		for _, d in ipairs(svc:GetDescendants()) do
+			if d:IsA("Tool") and d:FindFirstChild("Handle") then
+				pcall(function() d:Clone().Parent = lp:FindFirstChildOfClass("Backpack") count += 1 end)
 			end
 		end
 	end
-	Refs.StatusLabel.Text = string.format("GiveAll: %d tool kontrol edildi.", added)
+	Refs.StatusLabel.Text = tostring(count)
 end))
 
 trackConn(Refs.StreamerModeBtn.MouseButton1Click:Connect(function()
@@ -4893,92 +4925,140 @@ trackConn(Refs.RadarMenuBtn.MouseButton1Click:Connect(function()
 	playOneShotSound("MenuClick")
 	State.RadarMenuOpen = not State.RadarMenuOpen
 	Refs.RadarMenuCard.Visible = State.RadarMenuOpen
-	Refs.CustomBodyScroll.Position = State.RadarMenuOpen and UDim2.fromOffset(14, 116) or UDim2.fromOffset(14, 44)
-	Refs.CustomBodyScroll.Size = State.RadarMenuOpen and UDim2.new(1, -28, 1, -124) or UDim2.new(1, -28, 1, -52)
+	Refs.CustomBodyScroll.Position = State.RadarMenuOpen and UDim2.fromOffset(14, 114) or UDim2.fromOffset(14, 44)
+	Refs.CustomBodyScroll.Size = State.RadarMenuOpen and UDim2.new(1, -28, 1, -122) or UDim2.new(1, -28, 1, -52)
 	refreshStaticTexts()
 end))
 
-trackConn(Refs.RadarSilenceBtn.MouseButton1Click:Connect(function() playOneShotSound("MenuClick") stopAlertLoop() Refs.AlertBanner.Visible = false end))
-trackConn(Refs.RadarResetAckBtn.MouseButton1Click:Connect(function() playOneShotSound("MenuClick") State.DismissedAlertKey = "" State.LastAlertKey = "" end))
+trackConn(Refs.RadarSilenceBtn.MouseButton1Click:Connect(function()
+	playOneShotSound("MenuClick")
+	stopAlertLoop()
+	Refs.AlertBanner.Visible = false
+	Refs.StatusLabel.Text = "Alarm susturuldu."
+end))
+
+trackConn(Refs.RadarResetAckBtn.MouseButton1Click:Connect(function()
+	playOneShotSound("MenuClick")
+	State.DismissedAlertKey = ""
+	State.LastAlertKey = ""
+	Refs.StatusLabel.Text = "Radar uyarısı sıfırlandı."
+end))
 
 trackConn(Refs.WebhookSaveBtn.MouseButton1Click:Connect(function()
 	playOneShotSound("MenuClick")
 	Config.DiscordWebhookUrl = trim(Refs.WebhookBox.Text)
 	saveRuntimePrefs()
 	if Config.DiscordWebhookUrl == "" then Refs.StatusLabel.Text = "Webhook temizlendi." return end
-	sendDiscordWebhookPayload({
-		username = "Wukashi Hub • Webhook Test",
-		embeds = {{
-			title = "Discord Webhook Bağlantısı Başarılı",
-			description = string.format("**%s (@%s)** için chest loot bildirimleri aktif.", tostring(lp.DisplayName), tostring(lp.Name)),
-			color = 13938487,
-		}},
+	local ok = sendDiscordWebhookPayload({
+		username = "Wukashi Hub • Chest Loot Logger",
+		embeds = {{title = "Webhook Bağlantı Testi", description = "Wukashi Chest Loot Logger aktif.", color = 13938487}},
 	})
-	Refs.StatusLabel.Text = "Webhook kaydedildi ve test gönderildi."
+	Refs.StatusLabel.Text = ok and "Webhook kaydedildi ve test mesajı gönderildi!" or "Webhook kaydedildi (HTTP kontrol et)."
 end))
 
-trackConn(Refs.AutoExecBtn.MouseButton1Click:Connect(function() playOneShotSound("MenuClick") State.AutoExecute = not State.AutoExecute Config.AutoExecute = State.AutoExecute saveRuntimePrefs() syncQueueOnTeleport() refreshStaticTexts() end))
-trackConn(Refs.AutoLoadBtn.MouseButton1Click:Connect(function() playOneShotSound("MenuClick") State.AutoLoad = not State.AutoLoad Config.AutoLoad = State.AutoLoad saveRuntimePrefs() refreshStaticTexts() end))
-
-trackConn(Refs.NoFallBtn.MouseButton1Click:Connect(function()
+trackConn(Refs.AutoExecBtn.MouseButton1Click:Connect(function()
 	playOneShotSound("MenuClick")
-	State.NoFallDamageEnabled = not State.NoFallDamageEnabled
-	Config.NoFallDamageEnabled = State.NoFallDamageEnabled
-	if State.NoFallDamageEnabled then applyChestNoFallDamage() else restoreNormalFallStates() end
+	State.AutoExecute = not State.AutoExecute
+	Config.AutoExecute = State.AutoExecute
 	saveRuntimePrefs()
-	saveMenuCustomJson()
+	if State.AutoExecute then syncQueueOnTeleport() end
 	refreshStaticTexts()
 end))
 
-trackConn(Refs.AntiAfkBtn.MouseButton1Click:Connect(function()
+trackConn(Refs.AutoLoadBtn.MouseButton1Click:Connect(function()
 	playOneShotSound("MenuClick")
-	State.AntiAfkEnabled = not State.AntiAfkEnabled
-	Config.AntiAfkEnabled = State.AntiAfkEnabled
+	State.AutoLoad = not State.AutoLoad
+	Config.AutoLoad = State.AutoLoad
 	saveRuntimePrefs()
-	saveMenuCustomJson()
 	refreshStaticTexts()
 end))
 
-trackConn(Refs.ChestTpKeyBtn.MouseButton1Click:Connect(function()
-	playOneShotSound("MenuClick")
-	State.ChestTpKeyIndex = ((State.ChestTpKeyIndex or 0) + 1) % #ChestTpKeyChoices
-	Config.ChestTpKeyIndex = State.ChestTpKeyIndex
-	saveRuntimePrefs()
-	saveMenuCustomJson()
-	refreshStaticTexts()
-end))
-
-trackConn(Refs.PotatoBtn.MouseButton1Click:Connect(function() playOneShotSound("MenuClick") setPotatoGraphics(not State.PotatoGraphics) refreshStaticTexts() end))
-trackConn(Refs.OptModeBtn.MouseButton1Click:Connect(function() playOneShotSound("MenuClick") setOptimizeMode(not State.OptimizeMode) refreshStaticTexts() end))
-trackConn(Refs.VoiceToggleBtn.MouseButton1Click:Connect(function() playOneShotSound("MenuClick") Config.VoiceEnabled = not Config.VoiceEnabled if not Config.VoiceEnabled then stopAlertLoop() end refreshStaticTexts() end))
-
-for tName, btn in pairs(Refs.ThemeButtons) do
-	trackConn(btn.MouseButton1Click:Connect(function()
+if Refs.NoFallBtn then
+	trackConn(Refs.NoFallBtn.MouseButton1Click:Connect(function()
 		playOneShotSound("MenuClick")
-		local pal = Palettes[tName]
-		if pal then
-			State.ActivePalette = tName
-			Config.CustomTextHex = colorToHex(pal.Text)
-			Config.CustomAccentHex = colorToHex(pal.Accent)
-			Config.CustomBgHex = colorToHex(pal.BgTop)
-			Config.CustomPanelHex = colorToHex(pal.Panel2)
-			HasmordTheme.AccentPrimary = pal.Accent
-			HasmordTheme.BgSurface = pal.Panel2
-			HasmordTheme.TextPrimary = pal.Text
-			PillBar.BackgroundColor3 = pal.Accent
-			BadgeText.TextColor3 = pal.Accent
-			saveMenuCustomJson()
-			refreshStaticTexts()
-		end
+		State.NoFallDamageEnabled = not State.NoFallDamageEnabled
+		Config.NoFallDamageEnabled = State.NoFallDamageEnabled
+		if shouldProtectFallDamage() then applyChestNoFallDamage() else restoreNormalFallStates() end
+		saveRuntimePrefs()
+		refreshStaticTexts()
 	end))
 end
 
-trackConn(Refs.ScaleDownBtn.MouseButton1Click:Connect(function() playOneShotSound("MenuClick") State.Scale = math.max(0.55, State.Scale - 0.05) Refs.UiScale.Scale = State.Scale saveMenuCustomJson() refreshStaticTexts() end))
-trackConn(Refs.ScaleUpBtn.MouseButton1Click:Connect(function() playOneShotSound("MenuClick") State.Scale = math.min(1.35, State.Scale + 0.05) Refs.UiScale.Scale = State.Scale saveMenuCustomJson() refreshStaticTexts() end))
+if Refs.AntiAfkBtn then
+	trackConn(Refs.AntiAfkBtn.MouseButton1Click:Connect(function()
+		playOneShotSound("MenuClick")
+		State.AntiAfkEnabled = not State.AntiAfkEnabled
+		Config.AntiAfkEnabled = State.AntiAfkEnabled
+		saveRuntimePrefs()
+		refreshStaticTexts()
+	end))
+end
+
+if Refs.ChestTpKeyBtn then
+	trackConn(Refs.ChestTpKeyBtn.MouseButton1Click:Connect(function()
+		playOneShotSound("MenuClick")
+		State.ChestTpKeyIndex = ((State.ChestTpKeyIndex or 0) + 1) % #ChestTpKeyChoices
+		Config.ChestTpKeyIndex = State.ChestTpKeyIndex
+		saveRuntimePrefs()
+		refreshStaticTexts()
+		Refs.StatusLabel.Text = "Oto Chest TP Tuşu: " .. getChestTpKeyLabel()
+	end))
+end
+
+trackConn(Refs.PotatoBtn.MouseButton1Click:Connect(function()
+	playOneShotSound("MenuClick")
+	setPotatoGraphics(not State.PotatoGraphics)
+	refreshStaticTexts()
+end))
+
+trackConn(Refs.OptModeBtn.MouseButton1Click:Connect(function()
+	playOneShotSound("MenuClick")
+	setOptimizeMode(not State.OptimizeMode)
+	refreshStaticTexts()
+end))
+
+trackConn(Refs.VoiceToggleBtn.MouseButton1Click:Connect(function()
+	Config.VoiceEnabled = not Config.VoiceEnabled
+	if not Config.VoiceEnabled then stopAlertLoop() end
+	if Config.VoiceEnabled then playOneShotSound("MenuClick") end
+	refreshStaticTexts()
+end))
+
+for tName, btn in pairs(Refs.ThemeButtons or {}) do
+	trackConn(btn.MouseButton1Click:Connect(function()
+		playOneShotSound("MenuClick")
+		State.ActivePalette = tName
+		local pal = Palettes[tName] or Palettes.Gold
+		Config.CustomAccentHex = colorToHex(pal.Accent)
+		Config.CustomTextHex = colorToHex(pal.Text)
+		if Refs.AccentHexBox then Refs.AccentHexBox.Text = Config.CustomAccentHex end
+		if Refs.TextHexBox then Refs.TextHexBox.Text = Config.CustomTextHex end
+		saveMenuCustomJson()
+		refreshStaticTexts()
+		Refs.StatusLabel.Text = "Tema uygulandı: " .. tName
+	end))
+end
+
+trackConn(Refs.ScaleDownBtn.MouseButton1Click:Connect(function()
+	playOneShotSound("MenuClick")
+	State.Scale = math.max(0.55, State.Scale - 0.05)
+	Refs.UiScale.Scale = State.Scale
+	saveMenuCustomJson()
+	refreshStaticTexts()
+end))
+
+trackConn(Refs.ScaleUpBtn.MouseButton1Click:Connect(function()
+	playOneShotSound("MenuClick")
+	State.Scale = math.min(1.35, State.Scale + 0.05)
+	Refs.UiScale.Scale = State.Scale
+	saveMenuCustomJson()
+	refreshStaticTexts()
+end))
+
 trackConn(Refs.CornerCycleBtn.MouseButton1Click:Connect(function()
 	playOneShotSound("MenuClick")
 	State.CornerIdx = (State.CornerIdx % #cornerStyles) + 1
-	local r = (cornerStyles[State.CornerIdx] or cornerStyles[2])[1]
+	local r = cornerStyles[State.CornerIdx][1]
 	addCorner(MainFrame, r)
 	saveMenuCustomJson()
 	refreshStaticTexts()
@@ -4990,15 +5070,14 @@ trackConn(Refs.ResetPosBtn.MouseButton1Click:Connect(function()
 	Refs.AnbuPanel.Position = UDim2.fromOffset(14, 118)
 	Refs.ChestFarmPanel.Position = UDim2.fromOffset(14, 306)
 	Refs.PerfBadge.Position = UDim2.new(0.5, 0, 0, 108)
-	Refs.AlertBanner.Position = UDim2.new(0.5, 0, 0, 14)
 	saveMenuCustomJson()
+	refreshStaticTexts()
 end))
 
 trackConn(Refs.FontCycleBtn.MouseButton1Click:Connect(function()
 	playOneShotSound("MenuClick")
 	State.FontIdx = (State.FontIdx % #AvailableFonts) + 1
-	local fEntry = AvailableFonts[State.FontIdx] or AvailableFonts[1]
-	Config.MenuFontName = fEntry.label
+	Config.MenuFontName = AvailableFonts[State.FontIdx].label
 	saveMenuCustomJson()
 	refreshStaticTexts()
 end))
@@ -5013,7 +5092,6 @@ end))
 trackConn(Refs.LogoToggleBtnCfg.MouseButton1Click:Connect(function()
 	playOneShotSound("MenuClick")
 	State.LogoVisible = not State.LogoVisible
-	Config.LogoToggleVisible = State.LogoVisible
 	saveMenuCustomJson()
 	refreshStaticTexts()
 end))
@@ -5022,14 +5100,10 @@ trackConn(Refs.ApplyCustomColorsBtn.MouseButton1Click:Connect(function()
 	playOneShotSound("MenuClick")
 	Config.CustomTextHex = trim(Refs.TextHexBox.Text) ~= "" and trim(Refs.TextHexBox.Text) or Config.CustomTextHex
 	Config.CustomAccentHex = trim(Refs.AccentHexBox.Text) ~= "" and trim(Refs.AccentHexBox.Text) or Config.CustomAccentHex
-	local normLogo = normalizeAssetId(Refs.LogoIdBox.Text)
-	if normLogo ~= "" then Config.LogoImageId = normLogo end
-	HasmordTheme.AccentPrimary = parseHexColor(Config.CustomAccentHex, HasmordTheme.AccentPrimary)
-	HasmordTheme.TextPrimary = parseHexColor(Config.CustomTextHex, HasmordTheme.TextPrimary)
-	PillBar.BackgroundColor3 = HasmordTheme.AccentPrimary
-	BadgeText.TextColor3 = HasmordTheme.AccentPrimary
+	Config.LogoImageId = trim(Refs.LogoIdBox.Text) ~= "" and trim(Refs.LogoIdBox.Text) or Config.LogoImageId
 	saveMenuCustomJson()
 	refreshStaticTexts()
+	Refs.StatusLabel.Text = "Özel renk/logo ayarları uygulandı!"
 end))
 
 trackConn(Refs.JsonExportBtn.MouseButton1Click:Connect(function()
@@ -5038,19 +5112,19 @@ trackConn(Refs.JsonExportBtn.MouseButton1Click:Connect(function()
 	if ok then
 		Refs.JsonMenuBox.Text = encoded
 		if setclipboard then pcall(function() setclipboard(encoded) end) end
-		Refs.StatusLabel.Text = "Menü JSON dışa aktarıldı ve kopyalandı."
+		Refs.StatusLabel.Text = "JSON ayar dışa aktarıldı ve kopyalandı."
 	end
 end))
 
 trackConn(Refs.JsonImportSaveBtn.MouseButton1Click:Connect(function()
 	playOneShotSound("MenuClick")
-	local rawText = trim(Refs.JsonMenuBox.Text)
-	local decOk, tbl = safeJsonDecode(rawText)
-	if not decOk then Refs.StatusLabel.Text = "Geçersiz JSON: " .. tostring(tbl) return end
-	if applyMenuCustomFromTable(tbl) and saveMenuCustomJson(rawText) then
-		refreshStaticTexts()
-		Refs.StatusLabel.Text = "JSON ayarları uygulandı ve kaydedildi."
-	end
+	local raw = Refs.JsonMenuBox.Text
+	local ok, tbl = safeJsonDecode(raw)
+	if not ok then Refs.StatusLabel.Text = "Geçersiz JSON: " .. tostring(tbl) return end
+	applyMenuCustomFromTable(tbl)
+	saveMenuCustomJson(raw)
+	refreshStaticTexts()
+	Refs.StatusLabel.Text = "JSON ayar uygulandı ve kaydedildi!"
 end))
 
 trackConn(Refs.AckAlertBtn.MouseButton1Click:Connect(function()
@@ -5061,28 +5135,17 @@ trackConn(Refs.AckAlertBtn.MouseButton1Click:Connect(function()
 end))
 
 -------------------------------------------------------------------------
--- ANTI-AFK + GLOBAL INPUT + BACKGROUND LOOPS
+-- INPUT LISTENER & ANTI-AFK
 -------------------------------------------------------------------------
-trackConn(lp.Idled:Connect(function()
-	if not State.AntiAfkEnabled then return end
-	pcall(function()
-		VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
-		task.wait(0.05)
-		VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
-	end)
-end))
-
 trackConn(UIS.InputBegan:Connect(function(input, gp)
 	if gp then return end
-	local chosenKeyEntry = ToggleKeyChoices[State.ToggleKeyIndex]
-	local isCustomToggle = chosenKeyEntry and input.KeyCode == chosenKeyEntry.key
-	local isDefaultToggle = false
-	for _, k in ipairs(Config.ToggleKeys) do
-		if input.KeyCode == k then isDefaultToggle = true break end
-	end
-	if isCustomToggle or isDefaultToggle then
+	local activeToggle = ToggleKeyChoices[State.ToggleKeyIndex] and ToggleKeyChoices[State.ToggleKeyIndex].key or Enum.KeyCode.RightControl
+	if input.KeyCode == activeToggle or input.KeyCode == Enum.KeyCode.RightShift then
 		setMainMenuVisible(not State.Visible)
 		return
+	end
+	for _, k in ipairs(Config.ToggleKeys) do
+		if input.KeyCode == k then setMainMenuVisible(not State.Visible) return end
 	end
 	if input.KeyCode == Config.StreamerKey then
 		State.StreamerMode = not State.StreamerMode
@@ -5095,44 +5158,46 @@ trackConn(UIS.InputBegan:Connect(function(input, gp)
 	elseif input.KeyCode == Config.QuickTpNearestKey then
 		local list = scanPlayers(false)
 		if list[1] and teleportToPlayer(list[1]) and Refs.StatusLabel then
-			Refs.StatusLabel.Text = "Hızlı TP -> En Yakın: " .. tostring(list[1].Name)
+			Refs.StatusLabel.Text = "En yakına TP: " .. tostring(list[1].Name)
 		end
-	elseif State.ChestTpKeyIndex and State.ChestTpKeyIndex > 0 then
-		local cChoice = ChestTpKeyChoices[State.ChestTpKeyIndex + 1]
-		if cChoice and cChoice.key and input.KeyCode == cChoice.key then
+	else
+		local chestChoice = ChestTpKeyChoices[(State.ChestTpKeyIndex or 0) + 1]
+		if chestChoice and chestChoice.key and input.KeyCode == chestChoice.key then
 			toggleAutoChestTpState()
 		end
 	end
 end))
 
-task.spawn(function()
-	local frames, lastT = 0, os.clock()
-	while ScreenGui and ScreenGui.Parent do
-		frames += 1
-		local now = os.clock()
-		if now - lastT >= 0.5 then
-			local fps = math.floor((frames / (now - lastT)) + 0.5)
-			frames, lastT = 0, now
-			local pingMs = 0
-			pcall(function()
-				local netItem = StatsService and StatsService.Network and StatsService.Network:FindFirstChild("ServerStatsItem")
-				local pingStat = netItem and netItem:FindFirstChild("Data Ping")
-				if pingStat then pingMs = math.floor(tonumber(pingStat:GetValue()) or 0) end
-			end)
-			local elapsedStr = formatElapsed(now - State.SessionStartClock)
-			if Refs.PerfLabel then
-				Refs.PerfLabel.Text = string.format("FPS: %d  |  Ping: %dms  |  %s  |  Chest: %d", fps, pingMs, elapsedStr, State.ChestsCompletedSession)
-			end
-			if Refs.ChestFarmStatsLabel then
-				local hours = math.max(1 / 3600, (now - State.SessionStartClock) / 3600)
-				local rate = math.floor((State.ChestsCompletedSession / hours) + 0.5)
-				Refs.ChestFarmStatsLabel.Text = string.format("Done: %d | Rate: %d/h | Loot: %d | Hop: %d", State.ChestsCompletedSession, rate, State.LootEventsSession, State.ServerHopsSession)
-			end
+trackConn(lp.Idled:Connect(function()
+	if not State.AntiAfkEnabled then return end
+	pcall(function()
+		local cam = workspace.CurrentCamera
+		if cam then
+			VirtualInputManager:SendMouseMoveEvent(cam.ViewportSize.X * 0.5, cam.ViewportSize.Y * 0.5, game)
 		end
-		task.wait(0.1)
-	end
-end)
+	end)
+end))
 
+trackConn(Players.PlayerRemoving:Connect(function(plr)
+	State.PlayerCache[plr] = nil
+	if Refs.EspAllEntries[plr] then destroyEspEntry(Refs.EspAllEntries[plr]) Refs.EspAllEntries[plr] = nil end
+	if State.ActiveEspTarget == plr then clearPlayerEsp() end
+	if State.SpectatingPlayer == plr then stopSpectate(true) end
+	if State.SelectedPlayer and State.SelectedPlayer.Player == plr then selectPlayerInfo(nil) end
+	refreshPlayerListUI(false)
+	refreshAnbuJinPanel()
+end))
+
+trackConn(lp.CharacterAdded:Connect(function()
+	task.wait(0.25)
+	if shouldProtectFallDamage() then applyChestNoFallDamage() else restoreNormalFallStates() end
+	if State.SpectatingPlayer and State.SpectatingPlayer.Parent then startSpectate(State.SelectedPlayer) else stopSpectate(true) end
+	rebuildEspVisuals()
+end))
+
+-------------------------------------------------------------------------
+-- BACKGROUND LOOPS (COMBAT, CHEST FARM, RADAR, TELEMETRY)
+-------------------------------------------------------------------------
 task.spawn(function()
 	while ScreenGui and ScreenGui.Parent do
 		if State.Boss then
@@ -5140,10 +5205,9 @@ task.spawn(function()
 			if t then
 				goToTarget(t)
 				for _ = 1, Config.BurstHits do
-					if not State.Boss or not isAliveHum(t) then break end
-					goToTarget(t)
+					if not (State.Boss and isAliveHum(t)) then break end
 					hitTarget(t)
-					task.wait(Config.HitDelay)
+					if Config.HitDelay > 0 then task.wait(Config.HitDelay) end
 				end
 			end
 		end
@@ -5153,78 +5217,62 @@ end)
 
 task.spawn(function()
 	while ScreenGui and ScreenGui.Parent do
-		if State.RankBypassEnabled then clearRankCooldownInstances() end
-		task.wait(1.0)
-	end
-end)
-
-task.spawn(function()
-	while ScreenGui and ScreenGui.Parent do
-		if State.SpectatingPlayer then
-			if not State.SpectatingPlayer.Parent or not getSpectateSubject(State.SpectatingPlayer) then
-				stopSpectate(true)
-			else
-				local subj = getSpectateSubject(State.SpectatingPlayer)
-				local cam = workspace.CurrentCamera
-				if subj and cam and cam.CameraSubject ~= subj then
-					pcall(function() cam.CameraSubject = subj end)
-				end
-			end
-		end
-		if State.EspAllEnabled or State.ActiveEspTarget then rebuildEspVisuals() end
-		if State.SelectedPlayer and State.SelectedPlayer.Player and State.SelectedPlayer.Player.Parent and ActiveTabName == "scan" then
-			selectPlayerInfo(State.SelectedPlayer)
-		end
-		task.wait(0.65)
-	end
-end)
-
-task.spawn(function()
-	while ScreenGui and ScreenGui.Parent do
 		if State.ChestAutoTp then
-			local targetPart = getSelectedLockedPartTargetName()
 			if not State.MapFullyLoaded then
 				loadFullMapBeforeAction(function(msg) setChestFarmStatus(msg) end)
 			end
 			getMyVillage(false)
-			setChestFarmStatus(string.format("[-> %s] chestModel taranıyor...", targetPart))
 			local list = scanWorldChests()
 			local q = getChestQuery()
-			local eligible = {}
+			local handled = false
+
 			for _, ch in ipairs(list) do
+				if not State.ChestAutoTp then break end
 				if isExactChestModelName(ch.Name) and chestMatchesQuery(ch, q) and isWithinMaxChestRange(ch.Pos)
 					and not hasOtherPlayerNearChest(ch.Pos, Config.ChestSafePlayerRadius) then
-					table.insert(eligible, ch)
+					executeChestToSpotFlow(ch, ch.Name)
+					refreshChestListUI()
+					handled = true
+					break
 				end
 			end
-			if #eligible > 0 then
-				setChestFarmStatus(string.format("[-> %s] %d chestModel bulundu...", targetPart, #eligible))
-				executeChestToSpotFlow(eligible[1], eligible[1].Name)
-				task.wait(Config.AutoChestInterval)
-			else
-				local routes = Config.ChestRouteCoords
-				if routes and #routes > 0 then
-					if State.RouteIndex > #routes then State.RouteIndex = 1 end
-					local loc = routes[State.RouteIndex]
-					State.RouteIndex += 1
+
+			if not handled and State.ChestAutoTp then
+				local locCount = #Config.ChestRouteCoords
+				if locCount > 0 then
+					if State.RouteIndex < 1 or State.RouteIndex > locCount then State.RouteIndex = 1 end
+					local loc = Config.ChestRouteCoords[State.RouteIndex]
 					local locPos = Vector3.new(loc.x, loc.y, loc.z)
-					if isWithinMaxChestRange(locPos) then
-						setChestFarmStatus(string.format("[-> %s] Rota: %s", targetPart, tostring(loc.n)))
-						applyChestNoFallDamage()
+					local root = getRoot()
+					if root and isWithinMaxChestRange(locPos) then
 						focusStreamingAtPos(locPos)
-						local root = getRoot()
-						if root then root.AssemblyLinearVelocity = Vector3.zero root.CFrame = CFrame.new(locPos + Vector3.new(0, 3, 0)) end
-						local stayOk = waitAtLocation(Config.RouteLocStayDelay, string.format("[-> %s] %s bekleniyor", targetPart, tostring(loc.n)))
-						if not stayOk then continue end
+						root.AssemblyLinearVelocity = Vector3.zero
+						root.CFrame = CFrame.new(locPos + Vector3.new(0, 3, 0))
 					end
-				else
-					setChestFarmStatus("chestModel bekleniyor...")
-					task.wait(1.0)
+					if not waitAtLocation(Config.RouteLocStayDelay, string.format("Rota %d/%d (%s)", State.RouteIndex, locCount, tostring(loc.n))) then
+						break
+					end
+					State.RouteIndex = (State.RouteIndex % locCount) + 1
+					if State.RouteIndex == 1 then
+						State.VisitedChestCoords = {}
+						setChestFarmStatus("Tur bitti, hop yapılıyor...")
+						hopToRandomServer(Refs.StatusLabel)
+						break
+					end
 				end
 			end
-		else
-			task.wait(0.35)
 		end
+		task.wait(Config.AutoChestInterval)
+	end
+end)
+
+task.spawn(function()
+	while ScreenGui and ScreenGui.Parent do
+		if State.RankBypassEnabled then
+			loadVillageStatsForVillage(getMyVillage(false), false)
+			clearRankCooldownInstances()
+		end
+		task.wait(2.0)
 	end
 end)
 
@@ -5234,71 +5282,152 @@ task.spawn(function()
 		State.CachedPlayers = all
 		updateNearestPlayerUI(all)
 		refreshAnbuJinPanel()
+		rebuildEspVisuals()
 
-		local threats = {}
-		for _, info in ipairs(all) do
-			if not isPlayerWhitelisted(info) then
-				local reasons = {}
-				if info.IsStaff then table.insert(reasons, "STAFF") end
-				if info.IsSoundVillage then table.insert(reasons, "SOUND") end
-				if info.HasSilverSpoon then table.insert(reasons, "SILVER SPOON") end
-				if #reasons > 0 then
-					table.insert(threats, string.format("%s [%s]", info.Name, table.concat(reasons, ", ")))
+		if State.SpectatingPlayer then
+			if not State.SpectatingPlayer.Parent then
+				stopSpectate(true)
+			else
+				local subj = getSpectateSubject(State.SpectatingPlayer)
+				local cam = workspace.CurrentCamera
+				if subj and cam and cam.CameraSubject ~= subj then
+					pcall(function() cam.CameraSubject = subj end)
 				end
 			end
 		end
 
-		if #threats > 0 then
-			State.ThreatsDetectedSession += #threats
-			pushThreatLog(table.concat(threats, " | "))
-			if Refs.ThreatSummaryLabel then
-				Refs.ThreatSummaryLabel.Text = "Son Uyarı: " .. tostring(State.ThreatLog[1])
+		if State.StreamerMode then
+			Refs.AlertBanner.Visible = false
+			stopAlertLoop()
+		elseif State.RadarAlertEnabled then
+			local threats = {}
+			for _, info in ipairs(all) do
+				if not isPlayerWhitelisted(info) then
+					local reasons = {}
+					if info.IsStaff then table.insert(reasons, "STAFF/ADMIN") end
+					if info.IsSoundVillage then table.insert(reasons, "SOUND") end
+					if info.HasSilverSpoon then table.insert(reasons, "SILVER SPOON") end
+					if #reasons > 0 then
+						table.insert(threats, info.Name .. " [" .. table.concat(reasons, ", ") .. "]")
+					end
+				end
 			end
-		end
-
-		if State.RadarAlertEnabled and not State.StreamerMode and #threats > 0 then
-			local key = table.concat(threats, "|")
-			State.LastAlertKey = key
-			if key ~= State.DismissedAlertKey then
-				Refs.AlertMainText.Text = "Dikkat: " .. table.concat(threats, " | ")
-				Refs.AlertBanner.Visible = true
-				startAlertLoop()
+			if #threats > 0 then
+				local key = table.concat(threats, "|")
+				local alertLine = table.concat(threats, "  •  ")
+				if key ~= State.LastAlertKey then
+					State.ThreatsDetectedSession += 1
+					pushThreatLog(alertLine)
+					if Refs.ThreatSummaryLabel then
+						Refs.ThreatSummaryLabel.Text = "Son Uyarı: " .. State.ThreatLog[1]
+					end
+				end
+				State.LastAlertKey = key
+				if key ~= State.DismissedAlertKey then
+					Refs.AlertMainText.Text = alertLine
+					Refs.AlertBanner.Visible = true
+					startAlertLoop()
+				else
+					Refs.AlertBanner.Visible = false
+					stopAlertLoop()
+				end
+			else
+				State.LastAlertKey = ""
+				State.DismissedAlertKey = ""
+				Refs.AlertBanner.Visible = false
+				stopAlertLoop()
 			end
 		else
 			Refs.AlertBanner.Visible = false
 			stopAlertLoop()
 		end
 
-		if ActiveTabName == "scan" and not (Refs.ScanSearchBox and Refs.ScanSearchBox:IsFocused()) then
-			refreshPlayerListUI(false)
-		end
+		if State.ActiveTab == "scan" then refreshPlayerListUI(false) end
 		task.wait(Config.AlertCheckInterval)
 	end
 end)
 
+do
+	local frames, lastT = 0, os.clock()
+	trackConn(RunService.RenderStepped:Connect(function()
+		frames += 1
+		local now = os.clock()
+		if now - lastT >= 0.5 then
+			local fps = math.floor(frames / (now - lastT) + 0.5)
+			frames, lastT = 0, now
+			local pingMs = 0
+			pcall(function()
+				local netItem = StatsService and StatsService.Network and StatsService.Network.ServerStatsItem
+				local dataPing = netItem and netItem:FindFirstChild("Data Ping")
+				if dataPing then pingMs = math.floor(dataPing:GetValue() + 0.5) end
+			end)
+			local elapsedStr = formatElapsed(now - State.SessionStartClock)
+			local elapsedHours = math.max((now - State.SessionStartClock) / 3600, 1 / 3600)
+			local chestPerHour = math.floor((State.ChestsCompletedSession / elapsedHours) + 0.5)
+
+			if Refs.PerfLabel then
+				Refs.PerfLabel.Text = string.format(
+					"FPS: %d  |  Ping: %dms  |  Time: %s  |  Chests: %d",
+					fps, pingMs, elapsedStr, State.ChestsCompletedSession
+				)
+			end
+			if Refs.ChestFarmStatsLabel then
+				Refs.ChestFarmStatsLabel.Text = string.format(
+					"Done: %d | Rate: %d/h | Loot: %d | Hops: %d",
+					State.ChestsCompletedSession, chestPerHour, State.LootEventsSession, State.ServerHopsSession
+				)
+			end
+		end
+	end))
+end
+
+-------------------------------------------------------------------------
+-- INITIALIZATION
+-------------------------------------------------------------------------
 loadWhitelist()
 loadRuntimePrefs()
 loadMenuCustomJson()
-if Config.WebhookBox then Refs.WebhookBox.Text = Config.DiscordWebhookUrl or "" end
-if Refs.LockedPartBox then Refs.LockedPartBox.Text = getSelectedLockedPartTargetName() end
+getMyVillage(true)
+if shouldProtectFallDamage() then applyChestNoFallDamage() else restoreNormalFallStates() end
+syncChestFarmPanelVisibility()
+
 if canScrollFile then
 	local lastCfg = getLastScrollConfig()
-	if lastCfg and scrollConfigExists(lastCfg) then
-		loadScrollConfig(lastCfg)
+	if lastCfg and scrollConfigExists(lastCfg) then loadScrollConfig(lastCfg)
 	elseif Config.ScrollAutoOpenLast then
-		local existingCfgs = listScrollConfigs()
-		if #existingCfgs > 0 then loadScrollConfig(existingCfgs[1]) end
+		local n = cleanScrollName(Config.ScrollAutoName)
+		if n ~= "" then
+			if not scrollConfigExists(n) then createScrollConfig(n) end
+			loadScrollConfig(n)
+		end
 	end
 end
 
-getMyVillage(true)
-syncChestFarmPanelVisibility()
-refreshStaticTexts()
 selectTabById("scan")
-syncQueueOnTeleport()
-setChestFarmStatus(State.ChestAutoTp and ("Oto Chest TP aktif -> " .. getSelectedLockedPartTargetName()) or L("ChestFarmIdle"))
-if State.ChestAutoTp then
-	task.spawn(function()
-		loadFullMapBeforeAction(function(msg) setChestFarmStatus(msg) end)
-	end)
-end
+refreshStaticTexts()
+refreshPlayerListUI(true)
+refreshAnbuJinPanel()
+refreshScrollUI()
+scanWorldChests()
+refreshChestListUI()
+setChestFarmStatus(State.ChestAutoTp and string.format("[-> %s] chestModel farm aktif...", getSelectedLockedPartTargetName()) or L("ChestFarmIdle"))
+if State.AutoExecute then syncQueueOnTeleport() end
+
+
+pcall(function()
+	if Refs.PerfBadge then
+		attachHasmordLogo(Refs.PerfBadge, UDim2.fromOffset(20, 20), UDim2.new(0, 6, 0.5, -10), (Refs.PerfBadge.ZIndex or 18) + 1, 0, "PerfLogoBadge")
+	end
+	if Refs.ChestFarmHeader then
+		attachHasmordLogo(Refs.ChestFarmHeader, UDim2.fromOffset(16, 16), UDim2.new(0, 6, 0.5, -8), (Refs.ChestFarmHeader.ZIndex or 16) + 1, 0, "ChestLogoBadge")
+	end
+	if Refs.RadarHeader then
+		attachHasmordLogo(Refs.RadarHeader, UDim2.fromOffset(16, 16), UDim2.new(0, 6, 0.5, -8), (Refs.RadarHeader.ZIndex or 16) + 1, 0, "RadarHeaderLogoBadge")
+	end
+	if Refs.RadarCircle then
+		local rCenter = attachHasmordLogo(Refs.RadarCircle, UDim2.fromOffset(28, 28), UDim2.new(0.5, -14, 0.5, -14), (Refs.RadarCircle.ZIndex or 17), 0.65, "RadarCenterLogoBadge")
+	end
+	if Refs.Footer then
+		attachHasmordLogo(Refs.Footer, UDim2.fromOffset(14, 14), UDim2.new(0, 6, 0.5, -7), (Refs.Footer.ZIndex or 8) + 1, 0, "FooterLogoBadge")
+	end
+end)
